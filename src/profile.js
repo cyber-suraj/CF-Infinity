@@ -120,15 +120,17 @@
     const key = (p) => `${p.contestId ?? p.problemsetName ?? ""}-${p.index}`;
     const solved = new Map();
     const tried = new Map();
-    const days = new Map(); // day -> { n, hardest }
+    const days = new Map(); // day -> { n, hardest, problems }
     for (const s of [...subs].sort((a, b) => a.creationTimeSeconds - b.creationTimeSeconds)) {
       const k = key(s.problem);
       if (s.verdict === "OK") {
         if (!solved.has(k)) {
-          solved.set(k, { ...s.problem, solvedAt: s.creationTimeSeconds });
+          const problem = { ...s.problem, solvedAt: s.creationTimeSeconds };
+          solved.set(k, problem);
           const day = dayKey(new Date(s.creationTimeSeconds * 1000));
-          const d = days.get(day) || { n: 0, hardest: 0 };
+          const d = days.get(day) || { n: 0, hardest: 0, problems: [] };
           d.n++;
+          d.problems.push(problem);
           d.hardest = Math.max(d.hardest, s.problem.rating || 0);
           days.set(day, d);
         }
@@ -226,8 +228,17 @@
       const info = days.get(k);
       if (info) { total += info.n; active++; }
       const x = left + week * (cell + gap), y = top + dow * (cell + gap);
-      const rect = svg("rect", { x, y, width: cell, height: cell, fill: info ? cellColor(info.hardest) : "rgba(128,128,128,0.2)", class: info ? "zenith-heat-on" : "zenith-heat-off" });
-      rect.append(svg("title", {}, info ? `${k}: ${info.n} solved${info.hardest ? `, hardest ${info.hardest}` : ""}` : `${k}: nothing solved`));
+      const fill = info ? cellColor(info.hardest) : "rgba(128,128,128,0.2)";
+      const rect = svg("rect", { x, y, width: cell, height: cell, fill, class: info ? "zenith-heat-on" : "zenith-heat-off" });
+      if (info) {
+        const label = `${k}: ${info.n} solved${info.hardest ? `, hardest ${info.hardest}` : ""}`;
+        const preview = info.problems.slice(0, 5).map((p) => `${p.contestId ?? ""}${p.index} · ${p.name}`);
+        if (info.n > preview.length) preview.push(`… and ${info.n - preview.length} more`);
+        rect.setAttribute("aria-label", label);
+        tipOn(rect, fill, label, preview);
+      } else {
+        rect.append(svg("title", {}, `${k}: nothing solved`));
+      }
       s.append(rect);
       if (d.getMonth() !== lastMonth && (d.getDate() <= 7 || i === 0)) {
         lastMonth = d.getMonth();
@@ -329,8 +340,11 @@
       const sw = el("i"); sw.style.background = colour;
       tipEl.replaceChildren(sw, document.createTextNode(text), ...lines.map((line) => el("div", "zenith-tip-line", line)));
       tipEl.hidden = false;
-      tipEl.style.left = `${event.pageX + 14}px`;
-      tipEl.style.top = `${event.pageY - 16}px`;
+      // Solved days near the latest week sit at the right edge of the chart.
+      const right = window.scrollX + document.documentElement.clientWidth;
+      const bottom = window.scrollY + document.documentElement.clientHeight;
+      tipEl.style.left = `${Math.max(window.scrollX, Math.min(event.pageX + 14, right - tipEl.offsetWidth - 8))}px`;
+      tipEl.style.top = `${Math.max(window.scrollY, Math.min(event.pageY - 16, bottom - tipEl.offsetHeight - 8))}px`;
     });
     node.addEventListener("mouseleave", () => { if (tipEl) tipEl.hidden = true; });
   }

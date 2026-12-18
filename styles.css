@@ -520,7 +520,7 @@ html.zenith-dark .zenith-verdict-bad { color: #ff7b72; }
 .zenith-solved-x { font: inherit; font-size: 16px; color: inherit; background: transparent; border: 0; cursor: pointer; }
 .zenith-solved-items { max-height: 260px; overflow: auto; padding: 2px 10px; text-align: left; }
 .zenith-solved-item { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px solid rgba(128,128,128,0.12); }
-.zenith-chart-tip { flex-wrap: wrap; max-width: 300px; }
+.zenith-chart-tip { flex-wrap: wrap; width: max-content; max-width: min(300px, calc(100vw - 24px)); }
 .zenith-tip-line { flex-basis: 100%; }
 .zenith-run .zenith-ed { padding-bottom: 9px; }
 .zenith-chart-tip[hidden] { display: none; }

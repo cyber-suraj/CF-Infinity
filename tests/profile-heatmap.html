@@ -1,0 +1,82 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Profile heatmap regression</title>
+<link rel="stylesheet" href="../styles.css">
+<style>html.zenith-dark body { background: #181a1b; color: #e8e6e3; }</style>
+<div id="pageContent"><div class="userbox">Test profile</div></div>
+<pre id="result">Waiting for charts</pre>
+<script>
+  history.replaceState(null, "", "/profile/test-user" + location.hash);
+  if (location.hash.includes("dark")) document.documentElement.classList.add("zenith-dark");
+  const solveDate = new Date();
+  solveDate.setDate(solveDate.getDate() - 2);
+  solveDate.setHours(12, 0, 0, 0);
+  const timestamp = solveDate.getTime() / 1000;
+  const problem = (index, name, rating, contestId = 1000) => ({ contestId, index, name, rating });
+  const accepted = (p, offset) => ({ problem: p, verdict: "OK", creationTimeSeconds: timestamp + offset });
+  const alpha = problem("A", "Alpha & Omega", 800);
+  const entries = [
+    accepted(alpha, 1), accepted(alpha, 2),
+    accepted(problem("B", "Beta", 1200, 100001), 3),
+    accepted(problem("C", "Unrated", undefined), 4),
+    accepted(problem("D", "Delta", 800), 5),
+    accepted(problem("E", "Echo", 800), 6),
+    accepted(problem("F", "Foxtrot", 800), 7),
+    { ...accepted(problem("G", "Not solved", 1600), 8), verdict: "WRONG_ANSWER" }
+  ];
+  let settingsListener;
+  globalThis.Zenith = {
+    el(tag, cls, text) {
+      const node = document.createElement(tag);
+      if (cls) node.className = cls;
+      if (text != null) node.textContent = text;
+      return node;
+    },
+    cfApi: () => Promise.resolve(entries),
+    loadSettings: () => Promise.resolve({ profileAnalytics: true }),
+    onSettingsChange: (listener) => { settingsListener = listener; },
+    rankOf: () => ({ color: "#71bb78" })
+  };
+</script>
+<script src="../src/profile.js"></script>
+<script>
+  const check = (condition, message) => { if (!condition) throw new Error(message); };
+  setTimeout(() => {
+    if (location.hash.includes("preview")) return;
+    const result = document.querySelector("#result");
+    try {
+      const heatmap = document.querySelector(".zenith-heatmap");
+      const solved = heatmap.querySelectorAll(".zenith-heat-on");
+      check(solved.length === 1, "expected exactly one day with solves");
+      const tip = () => document.querySelector(".zenith-chart-tip");
+      solved[0].dispatchEvent(new MouseEvent("mousemove", { clientX: 120, clientY: 140 }));
+      check(tip() && !tip().hidden, "hovering a solved day does not show details");
+      const details = tip().textContent;
+      for (const wanted of ["6 solved", "hardest 1200", "Alpha & Omega", "Beta", "Unrated", "1 more"]) {
+        check(details.includes(wanted), `missing "${wanted}" in hover details`);
+      }
+      for (const unwanted of ["Not solved", "Foxtrot"]) {
+        check(!details.includes(unwanted), `unexpected "${unwanted}" in hover details`);
+      }
+      check(details.split("Alpha & Omega").length === 2, "a re-solved problem appeared twice");
+      solved[0].dispatchEvent(new MouseEvent("mouseleave"));
+      check(tip().hidden, "hover details stayed visible after pointer left");
+      heatmap.querySelector(".zenith-heat-off").dispatchEvent(new MouseEvent("mousemove"));
+      check(tip().hidden, "an empty day reused a previous day's problem details");
+
+      // Verify the bar chart already opens a list with real problem links.
+      const bars = [...document.querySelectorAll(".zenith-bar[role=button]")];
+      bars[0].dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+      check(document.querySelector('.zenith-solved-list a[href="/problemset/problem/1000/A"]'),
+        "regular problem link missing");
+      bars[1].dispatchEvent(new MouseEvent("click"));
+      check(document.querySelector('.zenith-solved-list a[href="/gym/100001/problem/B"]'),
+        "gym problem link missing");
+      settingsListener({ profileAnalytics: false });
+      check(!document.querySelector(".zenith-analytics"), "turning analytics off did not remove the charts");
+      result.textContent = "PASS";
+    } catch (error) {
+      result.textContent = `FAIL: ${error.message}`;
+    }
+  }, 0);
+</script>
